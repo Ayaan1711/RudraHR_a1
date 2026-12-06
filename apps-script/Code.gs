@@ -66,7 +66,7 @@ function setupRecruitmentSystem() {
   }
 
   return 'Recruitment system ready: sheet "' + SHEET_SCHEMA.CANDIDATES.NAME + '" with ' +
-    SHEET_SCHEMA.CANDIDATES.COLUMNS.length + ' columns and ' + existing.length + ' candidate row(s). ' +
+    getCandidateColumns_().length + ' columns and ' + existing.length + ' candidate row(s). ' +
     'Next candidate ID: ' + CONFIG.CANDIDATE_ID_PREFIX +
     padNumber_((highest > stored ? highest : stored) + 1, CONFIG.CANDIDATE_ID_PAD) + '.';
 }
@@ -103,7 +103,7 @@ function installRecruitmentForm() {
   });
   ScriptApp.newTrigger('onFormSubmit')
     .forForm(FormApp.openById(built.summary.formId))
-    .onSubmit()
+    .onFormSubmit()
     .create();
 
   console.log('Recruitment form created with ' + built.summary.itemCount + ' fields (' +

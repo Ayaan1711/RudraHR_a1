@@ -28,13 +28,23 @@ function buildDashboardMeta_() {
     locations: CONFIG.LOCATIONS.slice(),
     remarksMaxLength: CONFIG.REMARKS_MAX_LENGTH,
     sessionTtlSeconds: CONFIG.AUTH.SESSION_TTL_SECONDS,
+    fields: allFormFields_().map(function (field) {
+      return {
+        key: field.key,
+        label: field.label,
+        type: field.type,
+        required: Boolean(field.required),
+        custom: Boolean(field.custom),
+        choices: (field.choices || []).slice()
+      };
+    }),
     generatedAt: new Date().toISOString()
   };
 }
 
 /** Only the fields HR needs, plus the server-built WhatsApp link. */
 function toDashboardCandidate_(candidate) {
-  return {
+  var view = {
     id: candidate.id,
     appliedAt: candidate.appliedAt,
     fullName: candidate.fullName,
@@ -56,6 +66,11 @@ function toDashboardCandidate_(candidate) {
     updatedAt: candidate.updatedAt,
     updatedBy: candidate.updatedBy
   };
+
+  readCustomFields_().forEach(function (field) {
+    view[field.key] = candidate[field.key] === undefined ? '' : candidate[field.key];
+  });
+  return view;
 }
 
 function countCandidatesByStatus_(candidates) {
@@ -157,6 +172,26 @@ function apiUpdateRemarks(token, candidateId, remarks) {
     return ok_({ candidate: toDashboardCandidate_(updated) });
   } catch (error) {
     return fail_('UPDATE_FAILED', 'The remarks could not be saved. Please try again.');
+  }
+}
+
+/**
+ * Adds a custom field: a question at the end of the form, a column at the end of
+ * the sheet, and a detail on every candidate card from the next refresh.
+ */
+function apiAddField(token, spec) {
+  try {
+    var session = requireSession_(token);
+    if (!session) return sessionExpired_();
+
+    var result = addCustomField_(spec || {});
+    return ok_({
+      field: result.field,
+      formUpdated: result.formUpdated,
+      meta: buildDashboardMeta_()
+    });
+  } catch (error) {
+    return fail_('FIELD_NOT_ADDED', error && error.message ? error.message : 'The field could not be added.');
   }
 }
 

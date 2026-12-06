@@ -108,6 +108,12 @@ var CONFIG = {
   // HR remarks are capped server-side and in the dashboard.
   REMARKS_MAX_LENGTH: 2000,
 
+  // Custom fields HR adds from the dashboard: a question on the Google Form,
+  // a column in the sheet, a detail in every candidate card.
+  FIELD_TYPES: ['text', 'paragraph', 'list'],
+  FIELD_LABEL_MAX_LENGTH: 80,
+  FIELD_CHOICE_MAX_LENGTH: 60,
+
   AUTH: {
     PIN_LENGTH: 6,
     SALT_BYTES: 16,
@@ -119,11 +125,16 @@ var CONFIG = {
   },
 
   /**
-   * Admin utilities (setHrPin, setupRecruitmentSystem, installRecruitmentForm)
-   * run only for these Google accounts. Leave the array empty to allow the
-   * deployment owner (the effective user running the script) alone.
+   * The account that owns the form, the Sheet and the deployment. Sign in as
+   * this account before running setHrPin(), setupRecruitmentSystem() and
+   * installRecruitmentForm(), so the form and its responses belong to it.
+   *
+   * Admin utilities run only for these Google accounts. Leave the array empty
+   * to allow the deployment owner (the effective user running the script) alone.
    */
-  EDITOR_ALLOW_LIST: [],
+  OWNER_EMAIL: 'Monga.ayaan@gmail.com',
+
+  EDITOR_ALLOW_LIST: ['Monga.ayaan@gmail.com'],
 
   PROPERTIES: {
     PIN_HASH: 'rcc.pin.hash',
@@ -133,7 +144,8 @@ var CONFIG = {
     CANDIDATE_SEQUENCE: 'rcc.sheet.sequence',
     FORM_ID: 'rcc.form.id',
     FORM_EDIT_URL: 'rcc.form.editUrl',
-    FORM_PUBLISHED_URL: 'rcc.form.publishedUrl'
+    FORM_PUBLISHED_URL: 'rcc.form.publishedUrl',
+    CUSTOM_FIELDS: 'rcc.form.customFields'
   },
 
   CACHE: {

@@ -27,6 +27,7 @@ function check(name, condition, detail) {
 
 function loadFormBuilder() {
   const items = [];
+  const properties = new Map();
 
   function createItem(type) {
     const item = {
@@ -81,6 +82,13 @@ function loadFormBuilder() {
     Array,
     Error,
     isNaN,
+    RegExp,
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (key) => (properties.has(key) ? properties.get(key) : null),
+        setProperty: (key, value) => properties.set(key, String(value))
+      })
+    },
     FormApp: {
       DestinationType: { SPREADSHEET: 'SPREADSHEET' },
       create: (title) => { form.title = title; return form; }
@@ -88,16 +96,17 @@ function loadFormBuilder() {
   };
   vm.createContext(sandbox);
 
-  ['Config.gs', 'FormSetup.gs'].forEach((file) => {
+  ['Config.gs', 'Utils.gs', 'FormSetup.gs'].forEach((file) => {
     const code = fs.readFileSync(path.join(SOURCE, file), 'utf8');
     vm.runInContext(code, sandbox, { filename: file });
   });
 
-  const built = sandbox.createRecruitmentForm_('mock-sheet-id');
-  return { app: sandbox, items, form, built };
+  const build = (spreadsheetId) => sandbox.createRecruitmentForm_(spreadsheetId);
+  const built = build('mock-sheet-id');
+  return { app: sandbox, items, form, properties, build, built };
 }
 
-const { app, items, form, built } = loadFormBuilder();
+const { app, items, form, properties, build, built } = loadFormBuilder();
 const config = app.CONFIG;
 const summary = built.summary;
 const byLabel = (label) => items.filter((item) => item.title === label)[0] || null;
@@ -168,6 +177,27 @@ check('the summary reports the form ID, both links, the counts and the destinati
   summary.publishedUrl.indexOf('https://') === 0 &&
   summary.itemCount === 12 && summary.requiredCount === 8 &&
   summary.destinationId === 'mock-sheet-id');
+
+/* ------------------------------------------------- custom fields in a form - */
+
+properties.set(app.CONFIG.PROPERTIES.CUSTOM_FIELDS, JSON.stringify([
+  { key: 'custom1', label: 'Blood group', type: 'list', required: true, choices: ['A+', 'B+'], custom: true }
+]));
+app.forgetCustomFields_(); // a new execution reads Script Properties again
+
+const itemsBefore = items.length;
+const withCustom = build('mock-sheet-id');
+const customItems = items.slice(itemsBefore);
+
+check('a saved custom field becomes the next form question',
+  customItems.length === 13 && withCustom.summary.itemCount === 13 &&
+  customItems[12].title === 'Blood group' && customItems[12].type === 'list',
+  customItems.length + ' new items');
+
+check('the custom question keeps its required flag and choices',
+  Boolean(customItems[12]) && customItems[12].required === true &&
+  customItems[12].choices.join('|') === 'A+|B+',
+  customItems[12] ? customItems[12].choices.join('|') : 'missing');
 
 /* --------------------------------------------------------------- report --- */
 

@@ -7,6 +7,8 @@
   'use strict';
 
   var CLIENT_ID_KEY = 'rcc.recruitment.clientId';
+  var THEME_KEY = 'rcc.recruitment.theme';
+  var THEMES = ['site-office', 'hard-hat', 'dossier'];
   var TOAST_MS = 4200;
 
   var state = {
@@ -19,14 +21,17 @@
   };
 
   var memoryClientId = '';
+  var memoryTheme = '';
   var toastTimer = 0;
 
   document.addEventListener('DOMContentLoaded', boot);
 
   function boot() {
+    bindTheme();
     bindLogin();
     bindDashboard();
     bindOverlays();
+    bindFieldModal();
     document.getElementById('pin-input').focus();
   }
 
@@ -91,6 +96,45 @@
       }
       fn.apply(runner, args);
     });
+  }
+
+  /* ------------------------------------------------------------- Theme --- */
+
+  /** Applies Site Office, Hard Hat or Dossier and remembers the choice here. */
+  function applyTheme(name) {
+    var theme = THEMES.indexOf(name) === -1 ? 'site-office' : name;
+    memoryTheme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+
+    var selects = document.querySelectorAll('[data-theme-select]');
+    for (var i = 0; i < selects.length; i += 1) selects[i].value = theme;
+
+    try {
+      window.localStorage.setItem(THEME_KEY, theme);
+    } catch (error) {
+      /* Storage blocked: the choice still lasts for this page view. */
+    }
+  }
+
+  function savedTheme() {
+    if (memoryTheme) return memoryTheme;
+    try {
+      var stored = String(window.localStorage.getItem(THEME_KEY) || '');
+      if (THEMES.indexOf(stored) !== -1) return stored;
+    } catch (error) {
+      /* Storage blocked: the default theme stays. */
+    }
+    return 'site-office';
+  }
+
+  function bindTheme() {
+    var selects = document.querySelectorAll('[data-theme-select]');
+    for (var i = 0; i < selects.length; i += 1) {
+      selects[i].addEventListener('change', function (event) {
+        applyTheme(event.target.value);
+      });
+    }
+    applyTheme(savedTheme());
   }
 
   /* ------------------------------------------------------------- Login --- */
@@ -176,6 +220,7 @@
       });
     });
     document.getElementById('logout-btn').addEventListener('click', askLogout);
+    document.getElementById('add-field-btn').addEventListener('click', openFieldModal);
 
     document.getElementById('filter-search').addEventListener('input', render);
     ['filter-position', 'filter-location', 'filter-status', 'filter-sort'].forEach(function (id) {
@@ -510,6 +555,10 @@
         closeConfirm();
         return;
       }
+      if (!document.getElementById('field-modal').hidden) {
+        closeFieldModal();
+        return;
+      }
       if (!document.getElementById('modal').hidden) closeModal();
     });
   }
@@ -544,7 +593,7 @@
     }
 
     document.getElementById('modal').hidden = false;
-    document.body.classList.add('is-locked');
+    syncBodyLock();
     var status = document.getElementById('modal-status');
     if (status) status.focus();
   }
@@ -554,7 +603,14 @@
     if (modal.hidden) return;
     modal.hidden = true;
     state.editingId = '';
-    if (document.getElementById('confirm').hidden) document.body.classList.remove('is-locked');
+    syncBodyLock();
+  }
+
+  function syncBodyLock() {
+    var locked = !document.getElementById('modal').hidden ||
+      !document.getElementById('confirm').hidden ||
+      !document.getElementById('field-modal').hidden;
+    document.body.classList.toggle('is-locked', locked);
   }
 
   function buildDetails(candidate) {
@@ -574,6 +630,13 @@
         ? formatDate(candidate.updatedAt, true) + (candidate.updatedBy ? ' · ' + candidate.updatedBy : '')
         : '—']
     ];
+
+    ((state.meta && state.meta.fields) || []).filter(function (field) {
+      return field.custom;
+    }).forEach(function (field) {
+      var value = candidate[field.key];
+      rows.push([field.label, value === undefined || value === null || value === '' ? '—' : String(value)]);
+    });
 
     rows.forEach(function (entry) {
       var item = document.createElement('div');
@@ -728,6 +791,119 @@
       });
   }
 
+  /* ----------------------------------------------------------- New field --- */
+
+  function bindFieldModal() {
+    document.getElementById('field-close').addEventListener('click', closeFieldModal);
+    document.getElementById('field-cancel').addEventListener('click', closeFieldModal);
+    document.getElementById('field-save').addEventListener('click', saveNewField);
+    document.getElementById('field-type').addEventListener('change', syncFieldChoices);
+    document.getElementById('field-modal').addEventListener('click', function (event) {
+      if (event.target === event.currentTarget) closeFieldModal();
+    });
+  }
+
+  function syncFieldChoices() {
+    var isList = document.getElementById('field-type').value === 'list';
+    document.getElementById('field-choices-wrap').hidden = !isList;
+  }
+
+  function openFieldModal() {
+    document.getElementById('field-label').value = '';
+    document.getElementById('field-type').value = 'text';
+    document.getElementById('field-required').checked = false;
+    document.getElementById('field-choices').value = '';
+    hideFieldError();
+    syncFieldChoices();
+    document.getElementById('field-modal').hidden = false;
+    syncBodyLock();
+    document.getElementById('field-label').focus();
+  }
+
+  function closeFieldModal() {
+    var modal = document.getElementById('field-modal');
+    if (modal.hidden) return;
+    modal.hidden = true;
+    setBusy(document.getElementById('field-save'), false);
+    syncBodyLock();
+  }
+
+  function hideFieldError() {
+    var node = document.getElementById('field-error');
+    node.textContent = '';
+    node.hidden = true;
+  }
+
+  function showFieldError(message) {
+    var node = document.getElementById('field-error');
+    node.textContent = String(message || '');
+    node.hidden = false;
+  }
+
+  function readFieldSpec() {
+    var label = document.getElementById('field-label').value.trim();
+    if (!label) throw new Error('Give the question a label.');
+    if (label.length > 80) throw new Error('The label is capped at 80 characters.');
+
+    var type = document.getElementById('field-type').value;
+    var required = document.getElementById('field-required').checked;
+    var choices = [];
+
+    if (type === 'list') {
+      var seen = {};
+      choices = document.getElementById('field-choices').value
+        .split('\n')
+        .map(function (line) { return line.trim(); })
+        .filter(function (line) {
+          if (!line) return false;
+          var fingerprint = line.toLowerCase();
+          if (seen[fingerprint]) return false;
+          seen[fingerprint] = true;
+          return true;
+        });
+      if (!choices.length) throw new Error('A choice list needs at least one choice, one per line.');
+    }
+
+    return { label: label, type: type, required: required, choices: choices };
+  }
+
+  function saveNewField() {
+    var spec;
+    try {
+      spec = readFieldSpec();
+    } catch (error) {
+      showFieldError(error.message);
+      return;
+    }
+    hideFieldError();
+
+    openConfirm({
+      title: 'Add "' + spec.label + '"?',
+      body: 'This appends a question to the Google Form and a column to the Sheet. Existing candidates show a blank value until someone fills it in.',
+      confirmLabel: 'Add field',
+      onConfirm: function () { commitNewField(spec); }
+    });
+  }
+
+  function commitNewField(spec) {
+    var button = document.getElementById('field-save');
+    setBusy(button, true, 'Adding…');
+    callServer('apiAddField', state.token, spec)
+      .then(function (data) {
+        if (data.meta) state.meta = data.meta;
+        applyMeta();
+        closeFieldModal();
+        toast(data.formUpdated
+          ? 'Field "' + data.field.label + '" added to the form, the Sheet and the dashboard.'
+          : 'Field "' + data.field.label + '" added to the Sheet and the dashboard. Install the form to publish it as a question.', 'success');
+        return loadCandidates();
+      })
+      .catch(function (error) {
+        setBusy(button, false);
+        showFieldError(error.message || 'The field could not be added.');
+      });
+  }
+
   /* ------------------------------------------------------------- Confirm --- */
 
   function openConfirm(options) {
@@ -736,7 +912,7 @@
     document.getElementById('confirm-body').textContent = options.body || '';
     document.getElementById('confirm-ok').textContent = options.confirmLabel || 'Confirm';
     document.getElementById('confirm').hidden = false;
-    document.body.classList.add('is-locked');
+    syncBodyLock();
     document.getElementById('confirm-cancel').focus();
   }
 
@@ -745,7 +921,7 @@
     if (confirm.hidden) return;
     confirm.hidden = true;
     state.confirmAction = null;
-    if (document.getElementById('modal').hidden) document.body.classList.remove('is-locked');
+    syncBodyLock();
     if (state.editingId) {
       var save = document.getElementById('modal-save');
       if (save) setBusy(save, false);

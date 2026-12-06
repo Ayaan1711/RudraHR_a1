@@ -4,12 +4,13 @@ A complete recruiting pipeline on the Google stack for two hiring sites:
 
 ```
 Google Form  →  Google Sheet  →  Apps Script backend  →  HR dashboard (PIN)  →  WhatsApp click-to-chat
-  (12 fields)     (Candidates)     (validation, sessions,     (filter / sort /       (wa.me link built
-                                    dedupe, wa.me links)        stats / remarks)       on the server)
+  12 fields +     (Candidates)     (validation, sessions,     (filter / sort /       (wa.me link built
+  fields you add                    dedupe, wa.me links)        stats / remarks)       on the server)
 ```
 
 The form is the only public surface. The Sheet and the form editor stay private to the
-Google account that owns them, and the dashboard is the only way HR reads or changes data.
+owning account, **Monga.ayaan@gmail.com**, and the dashboard is the only way HR reads or
+changes data. That account owns the form, the Sheet, the trigger and the deployment.
 
 - **Company:** Rudra Construction Co.
 - **Open positions (8):** Site Engineer, Civil Engineer, Site Supervisor, Surveyor,
@@ -22,45 +23,71 @@ Google account that owns them, and the dashboard is the only way HR reads or cha
 
 | Path | Purpose |
 | --- | --- |
-| `apps-script/Config.gs` | Company, 8 positions, 2 locations, 6 statuses, the 12-field form schema (8 required), PIN/throttle/session constants, cache + property keys |
+| `apps-script/Config.gs` | Owner account + allow-list, company, 8 positions, 2 locations, 6 statuses, the 12-field form schema (8 required), custom-field types and limits, PIN/throttle/session constants, cache + property keys |
 | `apps-script/Utils.gs` | Mobile normalisation to bare 10 digits, salted-free SHA-256 hashing, content hash, status/remarks validation, cache keys, `{ ok, data }` envelope |
 | `apps-script/Auth.gs` | PIN hashing (salted SHA-256 in Script Properties), 64-char session tokens in CacheService (6 h sliding), per-visitor login throttle + deployment ceiling, editor allow-list |
-| `apps-script/SheetService.gs` | Sheet schema, `RCC-0001` ID sequence, append/update, `rowToCandidate_()` (always sets `whatsappNumber` + `mobileValid`), form-response intake with dedupe |
+| `apps-script/SheetService.gs` | Sheet schema (12 fixed columns + one per custom field), `RCC-0001` ID sequence, append/update, `rowToCandidate_()` (always sets `whatsappNumber` + `mobileValid`), form-response intake with dedupe |
 | `apps-script/WhatsApp.gs` | `wa.me` link builder from the HR number and the candidate's normalised mobile |
-| `apps-script/Api.gs` | `apiLogin`, `apiListCandidates`, `apiUpdateStatus`, `apiUpdateRemarks`, `apiLogout` — every one but `apiLogin` behind a session |
+| `apps-script/Api.gs` | `apiLogin`, `apiListCandidates`, `apiUpdateStatus`, `apiUpdateRemarks`, `apiAddField`, `apiLogout` — every one but `apiLogin` behind a session |
 | `apps-script/Code.gs` | `doGet` (Index template), `onFormSubmit` trigger, admin utilities |
-| `apps-script/FormSetup.gs` | Builds the Google Form from `CONFIG.FIELDS` (labels, required flags, choice lists, help text) and attaches its responses to the recruitment spreadsheet |
+| `apps-script/FormSetup.gs` | Builds the Google Form from the 12 configured fields plus the custom ones HR saved (labels, required flags, choice lists, help text), attaches its responses to the recruitment spreadsheet, and adds a custom field to both form and sheet |
 | `apps-script/appsscript.json` | Manifest: `Asia/Kolkata`, V8, web app **Anyone with a Google account** |
-| `apps-script/Index.html` | Dashboard shell (PIN screen + dashboard + modal + confirm + toast) |
-| `apps-script/Stylesheet.html` | Styles, inlined by `include('Stylesheet')` |
-| `apps-script/JavaScript.html` | Client logic: `clientId()`, `apiLogin` call, filtering, sorting, stats, modal, confirm dialog |
-| `tests/logic-test.js` | 44 checks on normalisation, hashing, throttle keys, sessions, PIN, statuses, WhatsApp links |
-| `tests/form-setup-test.js` | 13 checks on the form builder against `CONFIG.FIELDS` |
+| `apps-script/Index.html` | Dashboard shell (PIN screen + dashboard + candidate modal + add-field dialog + confirm + toast + theme picker) |
+| `apps-script/Stylesheet.html` | Styles, inlined by `include('Stylesheet')` — three themes: Site Office, Hard Hat, Dossier |
+| `apps-script/JavaScript.html` | Client logic: `clientId()`, `apiLogin` call, filtering, sorting, stats, candidate modal, add-field dialog, confirm dialog, theme switch and its storage |
+| `tests/logic-test.js` | 48 checks on normalisation, hashing, throttle keys, sessions, PIN, statuses, custom-field specs, WhatsApp links |
+| `tests/form-setup-test.js` | 15 checks on the form builder, including a saved custom field |
 | `build-preview.sh` | Regenerates `preview/` from the Apps Script sources |
 | `preview/` | Offline demo — `index.html`, `app.css`, `app.js` generated, `mock.js` hand-maintained |
 
-Nothing in this repository is deployed. No Google Form, Sheet or web app URL exists yet,
-and none is printed here: links appear only after you create them, from the editor log.
+## Live deployment (Monga.ayaan@gmail.com)
+
+Created and verified in the owning Google account:
+
+- **Sheet:** https://docs.google.com/spreadsheets/d/1w2x3aVOHgWKU9ebOeB3He4ObsO1JbE3mZmDbTLwNMdU
+  (`Rudra Construction — Recruitment`, with the `Form Responses 1` tab the form writes to)
+- **Form (editor):** https://docs.google.com/forms/d/10-AtXP06-65ulCt_oT3M2X3waWYKINk-QWT-w1wqFTI/edit
+- **Form (applicants):** https://docs.google.com/forms/d/e/1FAIpQLSem3o9ogUS2spJ2t2O91PwJHYeLSQh1cfCA2QgfquGAyAOCRg/viewform
+
+The form has the 12 questions above (8 required), is published, and its responses are
+attached to that Sheet. The Apps Script project behind the Sheet contains `Code.gs`, a
+`Config.gs` placeholder and a one-off `Bootstrap.gs`; the submit trigger `onFormSubmit`
+is installed, and an initial PIN hash is stored.
+
+**Still to paste in the Apps Script editor** (`Config.gs` — replacing the placeholder —,
+`Utils.gs`, `Auth.gs`, `SheetService.gs`, `WhatsApp.gs`, `Api.gs`, `FormSetup.gs`,
+`Index.html`, `Stylesheet.html`, `JavaScript.html`): until `Config.gs`, `Utils.gs` and
+`SheetService.gs` are in, `onFormSubmit` logs an error for a new submission and the
+normalised `Candidates` row is not written — the raw answer still lands in
+`Form Responses 1`. The dashboard web app needs the three HTML files before `doGet` can
+serve it.
+
+The initial PIN is `123456` (set by `Bootstrap.gs`). After pasting `Auth.gs`, run
+`setHrPin('your own six digits')` to rotate it.
 
 ## 1. Set up in a Google account (one time)
 
-1. Create a Google Form, open **Responses → Link to Sheets → Create a new spreadsheet**
-   named `Rudra Construction — Recruitment`. The spreadsheet becomes the candidate store.
-2. In that spreadsheet: **Extensions → Apps Script**. Delete the placeholder `Code.gs` and
+1. Sign in to Google as **Monga.ayaan@gmail.com** — the account that must own the form,
+   the Sheet and the deployment. Every step below happens in that account.
+2. Create a Google Form, open **Responses → Link to Sheets → Create a new spreadsheet**,
+   then rename the spreadsheet `Rudra Construction — Recruitment`. The spreadsheet
+   becomes the candidate store, and the installer attaches the new form to it.
+3. In that spreadsheet: **Extensions → Apps Script**. Delete the placeholder `Code.gs` and
    add each file from `apps-script/` with the same name (`.gs` files as **Script**,
    `.html` files as **HTML**, `appsscript.json` as **JSON**).
-3. Open **Project Settings → Show "appsscript.json" manifest file** and replace its contents
+4. Open **Project Settings → Show "appsscript.json" manifest file** and replace its contents
    with `apps-script/appsscript.json` (time zone `Asia/Kolkata`, access `ANYONE` =
    *Anyone with a Google account*).
-4. Optional but recommended: put the HR Google accounts in `CONFIG.EDITOR_ALLOW_LIST`.
-   While it is empty, only the deployment owner (the account running the script) may run
-   admin utilities.
-5. Save, then run **`setupRecruitmentSystem()`**. It stores the spreadsheet ID, creates the
+5. `CONFIG.OWNER_EMAIL` and `CONFIG.EDITOR_ALLOW_LIST` already name
+   `Monga.ayaan@gmail.com`. Add any other HR Google account that should run admin
+   utilities to the allow-list; while the list is empty, only the deployment owner may.
+6. Save, then run **`setupRecruitmentSystem()`**. It stores the spreadsheet ID, creates the
    `Candidates` sheet with 22 columns (ID/date/mobile columns forced to text `@`) and
    aligns the ID sequence with any existing rows.
-6. Run **`setHrPin('123456')`** (or your own six digits). Only a salted SHA-256 hash is
+7. Run **`setHrPin('123456')`** (or your own six digits). Only a salted SHA-256 hash is
    written to Script Properties. Re-run it any time to rotate the PIN.
-7. Run **`installRecruitmentForm()`**. It creates the 12-field form (8 required),
+8. Run **`installRecruitmentForm()`**. It creates the form — the 12 configured questions
+   (8 required) plus any custom fields added earlier —
    **attaches the form to this spreadsheet** (`Form.setDestination` — Google adds the raw
    response tab), stores the form ID, and installs the `onFormSubmit` trigger. If the
    attachment fails the function stops with a clear error instead of half-installing. The
@@ -68,16 +95,18 @@ and none is printed here: links appear only after you create them, from the edit
    created** — copy them from there.
    (If a form is already installed it refuses: delete the old form and clear the
    `rcc.form.id` and link properties first.)
-8. **Deploy → New deployment → Web app**: execute as *Me*, access *Anyone with a Google
-   account*. Open the deployment URL; the PIN screen appears. Copy that URL from the
-   deployment dialog once it exists.
-9. Share the spreadsheet and the form editor only with the HR Google accounts. Candidates
+9. **Deploy → New deployment → Web app**: execute as *Me* (signed in as
+   Monga.ayaan@gmail.com, so the form and the Sheet stay under that account), access
+   *Anyone with a Google account*. Open the deployment URL; the PIN screen appears. Copy
+   that URL from the deployment dialog once it exists.
+10. Share the spreadsheet and the form editor only with the HR Google accounts. Candidates
    receive the applicant link, never the Sheet.
 
-## 2. The form — 12 fields, 8 required
+## 2. The form — 12 fields, 8 required, plus the ones you add
 
 Order, labels, types, required flags and choice lists all come from `CONFIG.FIELDS`;
-`FormSetup.gs` creates exactly that.
+`FormSetup.gs` creates exactly that. Custom fields added from the dashboard are appended
+after the twelfth question and after the last sheet column.
 
 | # | Field | Type | Required | Choices |
 | --- | --- | --- | --- | --- |
@@ -104,6 +133,33 @@ saving. **Message on WhatsApp** opens a `wa.me` chat with the candidate's number
 status-aware message from the HR number; it is hidden when the stored mobile cannot receive
 WhatsApp. Sign out asks for confirmation and destroys the session token.
 
+The **Theme** picker on the PIN screen and in the dashboard header switches between
+**Site Office** (the default light dashboard), **Hard Hat** (charcoal shell, safety-yellow
+signals, blocky uppercase type) and **Dossier** (warm paper, serif names, burgundy and gold).
+The choice applies to both screens and every dialog, and is kept in this browser's
+`localStorage`; it is a display preference only, never candidate data. If the browser blocks
+storage, the default theme is used for that page view.
+
+### Adding more fields
+
+Click **Add field** in the dashboard header:
+
+1. Give the question a label (up to 80 characters), pick **Short text**, **Paragraph** or
+   **Choice list** (one choice per line, up to 60 characters each), and tick **Required**
+   if every applicant must answer it.
+2. Confirm the dialog. The field is added in one step: a question at the bottom of the
+   Google Form, a column at the right of the `Candidates` sheet, and a labelled detail on
+   every candidate card after the next refresh.
+3. Existing candidates show `—` for a field added after their application; new form
+   submissions fill it.
+
+Rules the server enforces: the label is trimmed and must be unique (the 12 fixed fields
+count), the type must be `text`, `paragraph` or `list`, a list needs at least one choice,
+and choices are de-duplicated. Adding is all or nothing — if the form or the sheet cannot
+take the field, the question is removed again and the header cleared, so no half-added
+field is left behind. Fields are not deleted from the dashboard: a form question with
+answers behind it is not something to remove by accident.
+
 ## 4. PIN and sessions
 
 - **PIN:** exactly 6 digits, set with `setHrPin()` from the editor. Stored as
@@ -113,7 +169,8 @@ WhatsApp. Sign out asks for confirmation and destroys the session token.
 - **Session:** a random 64-character hex token in CacheService under
   `rcc.session.<token>`, TTL 6 hours (CacheService's maximum), renewed on every validated
   call. Logout removes it. The client keeps the token in memory only — a page reload asks
-  for the PIN again, nothing is written to `localStorage` but the random client id.
+  for the PIN again, nothing is written to `localStorage` but the random client id and the
+  chosen dashboard theme.
 - **Visitor key (throttle bucket):** the signed-in Google account email, hashed, when
   visible; else a random 32-hex browser client id kept in `localStorage` **and memoised in
   memory**, so a storage-blocked browser still gets one bucket per tab instead of a fresh
@@ -144,6 +201,7 @@ sheet where an attacker could bloat the file.
 | Status must be one of the six; remarks capped at 2,000; IDs must exist | `Api.gs` |
 | Mobile stored as bare 10 digits, mobile/ID/date columns as text `@` | `SheetService.gs` |
 | Duplicate protection: response ID first, then content hash `mobile｜position｜location｜timestamp` | `SheetService.gs` |
+| Custom field specs validated server-side (unique label, supported type, non-empty choices, length caps) with rollback of the form question and sheet header on failure | `FormSetup.gs` |
 | Raw form data private: the form's response tab and `Candidates` live in the same account-private spreadsheet; the dashboard is the only interface; form submit failures are logged, never thrown at the candidate | `Code.gs` |
 
 ## 6. Offline demo (no Google account)
@@ -165,6 +223,10 @@ deployed. It mocks `google.script.run` with the same endpoint names and the same
 - **Demo PIN:** `123456` — five wrong attempts lock the demo visitor too.
 - **12 sample candidates** across all six statuses, both locations and all eight positions,
   including one row with an unusable mobile so the hidden WhatsApp button is visible.
+- **Add field** works in the demo too: the new field appears in the form list the mock
+  keeps, and immediately as a labelled detail on every candidate card.
+- **Themes** work in the demo too: use the picker on the PIN screen or in the header to
+  switch between Site Office, Hard Hat and Dossier; the choice survives a reload.
 - Demo changes live in memory only and are gone on reload.
 
 **Offline-test paragraph:** the demo is a UI harness, not a security proof. Its PIN check,
@@ -179,27 +241,33 @@ deployed web app.
 
 1. Open the web app URL in a private window: only the PIN screen appears; no candidate data
    is in the page source or in any network response before login.
-2. Enter a wrong 6-digit PIN: the error states how many attempts remain.
-3. Repeat wrong PINs until the message says the visitor is locked for 15 minutes.
-4. Sign in with the correct PIN in a fresh browser: the dashboard lists existing candidates
+2. Enter a wrong 6-digit PIN: the error counts the attempts down, and the fifth wrong PIN
+   locks this visitor for 15 minutes.
+3. Sign in with the correct PIN in a fresh browser: the dashboard lists existing candidates
    with IDs, statuses and WhatsApp numbers.
-5. Check the form's **Responses** tab reads *Accepting responses* and points at this
+4. Check the form's **Responses** tab reads *Accepting responses* and points at this
    spreadsheet, then submit the form with valid data: a raw row lands in the form's
    response tab, and a normalised row appears in `Candidates` with the next `RCC-####` ID,
    status `New`, and a WhatsApp link.
-6. Submit again with the same mobile, position, location and time: no second row is created
+5. Submit again with the same mobile, position, location and time: no second row is created
    (response ID / content hash duplicate).
-7. Submit a row with an invalid mobile (for example `12345`): it is stored, `Mobile Valid`
+6. Submit a row with an invalid mobile (for example `12345`): it is stored, `Mobile Valid`
    is FALSE, and no WhatsApp link is offered.
-8. Change a status in the dashboard: the badge updates, and the Sheet row's `Status`,
+7. Change a status in the dashboard: the badge updates, and the Sheet row's `Status`,
    `Updated At` and `Updated By` change with it.
-9. Write remarks of 2,000 characters: saved. Paste 2,001: the field refuses it.
-10. Click **Message on WhatsApp**: a `wa.me` chat opens with the candidate's number and the
+8. Write remarks of 2,000 characters: saved. Paste 2,001: the field refuses it.
+9. Click **Message on WhatsApp**: a `wa.me` chat opens with the candidate's number and the
     prefilled status message from +91 82830 00704.
-11. Reload the dashboard: the PIN is required again (the token is memory-only). A call made
+10. Reload the dashboard: the PIN is required again (the token is memory-only). A call made
     with an expired token returns `SESSION_EXPIRED` and returns to the PIN screen.
-12. Try to frame the web app URL inside another page: the frame stays empty — Apps Script's
+11. Try to frame the web app URL inside another page: the frame stays empty — Apps Script's
     default frame policy is intact (`ALLOWALL` is never used).
+12. Click **Add field**, add a short-text field, confirm: the Google Form gains the question
+    at the end, the Sheet gains a column, and the next candidate you open shows the field.
+
+**Theme check:** on the PIN screen choose **Hard Hat** or **Dossier**, sign in, and open a
+candidate: the dashboard, modal and dialogs use the same theme. Reload — the saved theme is
+still applied. Choosing **Site Office** returns to the original look.
 
 ## 8. Quotas and limits this design relies on
 
@@ -210,7 +278,7 @@ deployed web app.
 | Installable triggers | 20 per user per script | one `onFormSubmit` trigger is used |
 | PropertiesService | 500 KB total | PIN salt/hash, IDs, form links only |
 | Simultaneous executions | ~30 for a consumer account | two HR users' calls plus form submissions are far below it |
-| Google Sheet | 10 million cells | each application is one row of 22 cells — years of applications |
+| Google Sheet | 10 million cells | each application is one row of 22 + custom-field cells — years of applications |
 | No UrlFetch | — | WhatsApp links are generated, not sent; no external API, no keys |
 
 Check the current Apps Script quota page for your account type before a very large drive.
@@ -227,6 +295,8 @@ Check the current Apps Script quota page for your account type before a very lar
 | Form submissions do not appear | Check the form's **Responses** tab points at this spreadsheet, **Triggers** shows `onFormSubmit` on the form, and the **Executions** log for `onFormSubmit failed`. For a form linked to a different file, change the response destination or re-run `installRecruitmentForm()` after clearing the `rcc.form.id` properties. |
 | `A recruitment form is already installed` | Delete the old form, clear `rcc.form.id`, `rcc.form.editUrl` and `rcc.form.publishedUrl` in Script Properties, then re-run. |
 | No WhatsApp button for a candidate | The stored mobile is not a valid 10-digit Indian mobile. Correct the `Mobile` cell; the link reappears on refresh. |
+| A new field is missing from the form | No form was installed when the field was added. Run `installRecruitmentForm()` (it includes every saved field) or add the field again once the form exists. |
+| `FIELD_NOT_ADDED` | The message says why: duplicate label, unsupported type, or a choice list with no choices. Nothing was changed — the question and the header are rolled back. |
 | Dashboard serves old code after an edit | Deploy → **Manage deployments** → edit → **New version**, then reload. |
 | Signed out too quickly | CacheService was flushed (it is a cache). Sign in again; the TTL is 6 sliding hours. |
 
@@ -234,17 +304,24 @@ Check the current Apps Script quota page for your account type before a very lar
 
 Run in this repository (no Google account needed):
 
-- `node tests/logic-test.js` → **44 passed, 0 failed**
-- `node tests/form-setup-test.js` → **13 passed, 0 failed**
+- `node tests/logic-test.js` → **48 passed, 0 failed**
+- `node tests/form-setup-test.js` → **15 passed, 0 failed**
 - `node --check` on every `apps-script/*.gs` (copied to `/tmp/*.js`) → all parse
 - `./build-preview.sh && node --check preview/app.js` → preview regenerated, client parses
+- a Node check on `apps-script/Stylesheet.html` → the sheet has balanced rule blocks
+  and every `var(--…)` token used is defined
 - `curl` on the local preview → `/`, `app.css`, `app.js`, `mock.js` return 200 with
   `text/html`, `text/css` and `text/javascript`
 - the preview was opened in a browser: PIN screen, wrong-PIN error, lockout, dashboard,
-  filters, candidate modal, confirm dialog, save (badge, stats and toast), sign-out and the
-  phone layout were all inspected by hand
+  filters, candidate modal, confirm dialog, status and remarks saves (badge, stats, toast),
+  the **Add field** dialog with its confirmation, the new field on a candidate card, the
+  duplicate-label error, sign-out and the phone layout were all inspected by hand
 
 Not verified, because it needs a Google account: the real form, its attachment to the
-spreadsheet, the Sheet, the trigger, the web app deployment, Apps Script service behaviour
-and the actual `wa.me` hand-off on a phone. No Form, Sheet or deployment link is generated
+spreadsheet, the Sheet, the trigger, the web app deployment, Apps Script service behaviour,
+writing a custom field into the real form and sheet, and the actual `wa.me` hand-off on a
+phone. The Hard Hat and Dossier themes' appearance was not inspected in a browser from this
+session; the CSS was checked for balanced rule blocks and defined tokens, and the preview is
+the place to judge it. No Form,
+Sheet or deployment link is generated
 or claimed anywhere in this repository.

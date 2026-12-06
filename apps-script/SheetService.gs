@@ -62,9 +62,37 @@ function getCandidateSheet_() {
   return sheet;
 }
 
+/**
+ * The twelve fixed columns followed by one column per custom field, in the order
+ * HR added them. Everything that reads or writes a row uses this list.
+ */
+function getCandidateColumns_() {
+  var custom = readCustomFields_().map(function (field) {
+    return { key: field.key, label: field.label };
+  });
+  return SHEET_SCHEMA.CANDIDATES.COLUMNS.concat(custom);
+}
+
+/** Grows the sheet so a new rightmost column fits, without touching data. */
+function ensureColumnCapacity_(sheet, needed) {
+  var missing = Number(needed) - sheet.getMaxColumns();
+  if (missing > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missing);
+  return sheet;
+}
+
+/** Adds one header cell for a new custom field and returns its column number. */
+function appendCustomColumn_(field) {
+  var sheet = getCandidateSheet_();
+  var columnIndex = getCandidateColumns_().length + 1;
+  ensureColumnCapacity_(sheet, columnIndex);
+  sheet.getRange(1, columnIndex).setValue(field.label).setFontWeight('bold');
+  return columnIndex;
+}
+
 /** Header row, frozen, bold, with the ID/date/mobile columns forced to text. */
 function applySheetSchema_(sheet) {
-  var columns = SHEET_SCHEMA.CANDIDATES.COLUMNS;
+  var columns = getCandidateColumns_();
+  ensureColumnCapacity_(sheet, columns.length);
   var headers = columns.map(function (column) { return column.label; });
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
   sheet.setFrozenRows(1);
@@ -84,7 +112,7 @@ function applySheetSchema_(sheet) {
  * leave a link pointing at a broken number.
  */
 function rowToCandidate_(row) {
-  var columns = SHEET_SCHEMA.CANDIDATES.COLUMNS;
+  var columns = getCandidateColumns_();
   var candidate = {};
   for (var i = 0; i < columns.length; i += 1) {
     var raw = row && row[i] !== undefined && row[i] !== null ? row[i] : '';
@@ -108,7 +136,8 @@ function readAllCandidates_() {
   var sheet = getCandidateSheet_();
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
-  var width = SHEET_SCHEMA.CANDIDATES.COLUMNS.length;
+  var width = getCandidateColumns_().length;
+  ensureColumnCapacity_(sheet, width);
   var values = sheet.getRange(2, 1, lastRow - 1, width).getValues();
   var candidates = [];
   for (var i = 0; i < values.length; i += 1) {
@@ -148,7 +177,7 @@ function nextCandidateId_() {
 }
 
 function candidateToRow_(candidate) {
-  return SHEET_SCHEMA.CANDIDATES.COLUMNS.map(function (column) {
+  return getCandidateColumns_().map(function (column) {
     var value = candidate[column.key];
     return value === undefined || value === null ? '' : value;
   });
@@ -177,7 +206,8 @@ function updateCandidate_(candidateId, changes, editorLabel) {
   try {
     var rowIndex = findCandidateRowIndex_(sheet, candidateId);
     if (!rowIndex) return null;
-    var width = SHEET_SCHEMA.CANDIDATES.COLUMNS.length;
+    var width = getCandidateColumns_().length;
+    ensureColumnCapacity_(sheet, width);
     var range = sheet.getRange(rowIndex, 1, 1, width);
     var candidate = rowToCandidate_(range.getValues()[0]);
 
@@ -200,11 +230,12 @@ function updateCandidate_(candidateId, changes, editorLabel) {
 /** Builds a candidate from a Google Form response, matching answers by label. */
 function candidateFromFormResponse_(formResponse) {
   var answers = {};
+  var fields = allFormFields_();
   var itemResponses = formResponse.getItemResponses() || [];
   for (var i = 0; i < itemResponses.length; i += 1) {
     var item = itemResponses[i].getItem();
     var title = String(item.getTitle() || '').trim();
-    var field = CONFIG.FIELDS.filter(function (entry) { return entry.label === title; })[0];
+    var field = fields.filter(function (entry) { return entry.label === title; })[0];
     if (!field) continue;
     var value = itemResponses[i].getResponse();
     answers[field.key] = Array.isArray(value) ? value.join(', ') : value;
@@ -237,6 +268,10 @@ function candidateFromFormResponse_(formResponse) {
     whatsappNumber: '',
     mobileValid: false
   };
+  readCustomFields_().forEach(function (field) {
+    candidate[field.key] = cleanText_(answers[field.key], CONFIG.REMARKS_MAX_LENGTH);
+  });
+
   candidate.contentHash = contentHash_(candidate.mobile, candidate.position, candidate.location, appliedAt);
   hydrateCandidateDerived_(candidate);
   return candidate;

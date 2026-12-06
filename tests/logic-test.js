@@ -27,6 +27,15 @@ function check(name, condition, detail) {
   return false;
 }
 
+function throws(action) {
+  try {
+    action();
+    return false;
+  } catch (error) {
+    return true;
+  }
+}
+
 function loadApp() {
   const properties = new Map();
   const cache = new Map();
@@ -86,7 +95,7 @@ function loadApp() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
 
-  ['Config.gs', 'Utils.gs', 'WhatsApp.gs', 'Auth.gs'].forEach((file) => {
+  ['Config.gs', 'Utils.gs', 'WhatsApp.gs', 'Auth.gs', 'FormSetup.gs'].forEach((file) => {
     const code = fs.readFileSync(path.join(SOURCE, file), 'utf8');
     vm.runInContext(code, sandbox, { filename: file });
   });
@@ -195,6 +204,25 @@ app.savePinHash_('123456');
 check('re-saving the same PIN uses a new salt and a new hash',
   properties.get(app.CONFIG.PROPERTIES.PIN_SALT) !== firstSalt &&
   properties.get(app.CONFIG.PROPERTIES.PIN_HASH) !== storedHash);
+
+/* ----------------------------------------------------------- custom fields - */
+
+const bloodGroup = app.prepareCustomField_({
+  label: '  Blood group ',
+  type: 'list',
+  required: true,
+  choices: ['A+', 'B+', 'A+', ' ']
+}, app.CONFIG.FIELDS);
+check('a custom field is trimmed, keyed and its choices deduplicated',
+  bloodGroup.label === 'Blood group' && bloodGroup.key === 'custom1' &&
+  bloodGroup.choices.join('|') === 'A+|B+' && bloodGroup.required === true &&
+  bloodGroup.custom === true);
+check('a custom field cannot reuse an existing label',
+  throws(function () { app.prepareCustomField_({ label: 'mobile number', type: 'text' }, app.CONFIG.FIELDS); }));
+check('a custom field type must be one of the three supported types',
+  throws(function () { app.prepareCustomField_({ label: 'Blood group', type: 'date' }, app.CONFIG.FIELDS); }));
+check('a choice list needs at least one real choice',
+  throws(function () { app.prepareCustomField_({ label: 'Blood group', type: 'list', choices: ['   '] }, app.CONFIG.FIELDS); }));
 
 /* ------------------------------------------------------------- envelopes -- */
 

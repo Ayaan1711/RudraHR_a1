@@ -32,6 +32,22 @@
 
   var failures = 0;
   var sessions = {};
+  var customFields = [];
+
+  var FIXED_FIELDS = [
+    { key: 'fullName', label: 'Full Name', type: 'text', required: true },
+    { key: 'mobile', label: 'Mobile Number', type: 'text', required: true },
+    { key: 'email', label: 'Email Address', type: 'text', required: false },
+    { key: 'position', label: 'Position Applied For', type: 'list', required: true },
+    { key: 'location', label: 'Preferred Hiring Location', type: 'list', required: true },
+    { key: 'experienceYears', label: 'Total Years of Experience', type: 'text', required: true },
+    { key: 'qualification', label: 'Highest Qualification', type: 'list', required: true },
+    { key: 'currentEmployer', label: 'Current / Last Employer', type: 'text', required: false },
+    { key: 'keySkills', label: 'Key Skills', type: 'paragraph', required: false },
+    { key: 'expectedSalary', label: 'Expected Monthly Salary (INR)', type: 'text', required: true },
+    { key: 'noticePeriod', label: 'Notice Period', type: 'list', required: true },
+    { key: 'referenceSource', label: 'How Did You Hear About Us', type: 'list', required: false }
+  ];
 
   var candidates = [
     sample('RCC-0001', 'Sunil Kumar', '9828300070', 'sunil.kumar@example.com', 'Site Engineer',
@@ -166,6 +182,16 @@
       locations: LOCATIONS.slice(),
       remarksMaxLength: REMARKS_MAX,
       sessionTtlSeconds: 21600,
+      fields: FIXED_FIELDS.concat(customFields).map(function (field) {
+        return {
+          key: field.key,
+          label: field.label,
+          type: field.type,
+          required: Boolean(field.required),
+          custom: Boolean(field.custom),
+          choices: (field.choices || []).slice()
+        };
+      }),
       generatedAt: new Date().toISOString()
     };
   }
@@ -244,6 +270,48 @@
     return ok({ candidate: publicCandidate(refreshWhatsApp(candidate)) });
   }
 
+  function apiAddField(token, spec) {
+    if (!sessions[token]) return expired();
+    var source = spec || {};
+    var label = String(source.label === null || source.label === undefined ? '' : source.label).trim();
+    if (!label) return fail('FIELD_NOT_ADDED', 'A field needs a label.');
+    if (label.length > 80) return fail('FIELD_NOT_ADDED', 'The label is capped at 80 characters.');
+
+    var type = String(source.type || 'text').toLowerCase();
+    if (['text', 'paragraph', 'list'].indexOf(type) === -1) {
+      return fail('FIELD_NOT_ADDED', 'The answer type must be one of: text, paragraph, list.');
+    }
+
+    var taken = FIXED_FIELDS.concat(customFields).some(function (field) {
+      return field.label.toLowerCase() === label.toLowerCase();
+    });
+    if (taken) return fail('FIELD_NOT_ADDED', 'A field named "' + label + '" already exists.');
+
+    var choices = [];
+    if (type === 'list') {
+      var seen = {};
+      (Array.isArray(source.choices) ? source.choices : []).forEach(function (choice) {
+        var value = String(choice || '').trim().slice(0, 60);
+        if (!value || seen[value.toLowerCase()]) return;
+        seen[value.toLowerCase()] = true;
+        choices.push(value);
+      });
+      if (!choices.length) return fail('FIELD_NOT_ADDED', 'A choice list needs at least one choice.');
+    }
+
+    var field = {
+      key: 'custom' + (customFields.length + 1),
+      label: label,
+      type: type,
+      required: Boolean(source.required),
+      choices: choices,
+      custom: true
+    };
+    customFields.push(field);
+
+    return ok({ field: publicCandidate(field), formUpdated: true, meta: meta() });
+  }
+
   function apiLogout(token) {
     delete sessions[token];
     return ok({ loggedOut: true });
@@ -269,6 +337,7 @@
       apiListCandidates: apiListCandidates,
       apiUpdateStatus: apiUpdateStatus,
       apiUpdateRemarks: apiUpdateRemarks,
+      apiAddField: apiAddField,
       apiLogout: apiLogout
     };
 
