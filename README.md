@@ -29,7 +29,7 @@ Google account that owns them, and the dashboard is the only way HR reads or cha
 | `apps-script/WhatsApp.gs` | `wa.me` link builder from the HR number and the candidate's normalised mobile |
 | `apps-script/Api.gs` | `apiLogin`, `apiListCandidates`, `apiUpdateStatus`, `apiUpdateRemarks`, `apiLogout` — every one but `apiLogin` behind a session |
 | `apps-script/Code.gs` | `doGet` (Index template), `onFormSubmit` trigger, admin utilities |
-| `apps-script/FormSetup.gs` | Builds the Google Form from `CONFIG.FIELDS`: labels, required flags, choice lists, help text |
+| `apps-script/FormSetup.gs` | Builds the Google Form from `CONFIG.FIELDS` (labels, required flags, choice lists, help text) and attaches its responses to the recruitment spreadsheet |
 | `apps-script/appsscript.json` | Manifest: `Asia/Kolkata`, V8, web app **Anyone with a Google account** |
 | `apps-script/Index.html` | Dashboard shell (PIN screen + dashboard + modal + confirm + toast) |
 | `apps-script/Stylesheet.html` | Styles, inlined by `include('Stylesheet')` |
@@ -60,9 +60,12 @@ and none is printed here: links appear only after you create them, from the edit
    aligns the ID sequence with any existing rows.
 6. Run **`setHrPin('123456')`** (or your own six digits). Only a salted SHA-256 hash is
    written to Script Properties. Re-run it any time to rotate the PIN.
-7. Run **`installRecruitmentForm()`**. It creates the 12-field form (8 required), stores
-   the form ID, and installs the `onFormSubmit` trigger. The editor log then prints the
-   edit link and the applicant link **it just created** — copy them from there.
+7. Run **`installRecruitmentForm()`**. It creates the 12-field form (8 required),
+   **attaches the form to this spreadsheet** (`Form.setDestination` — Google adds the raw
+   response tab), stores the form ID, and installs the `onFormSubmit` trigger. If the
+   attachment fails the function stops with a clear error instead of half-installing. The
+   editor log then prints the spreadsheet, the edit link and the applicant link **it just
+   created** — copy them from there.
    (If a form is already installed it refuses: delete the old form and clear the
    `rcc.form.id` and link properties first.)
 8. **Deploy → New deployment → Web app**: execute as *Me*, access *Anyone with a Google
@@ -141,7 +144,7 @@ sheet where an attacker could bloat the file.
 | Status must be one of the six; remarks capped at 2,000; IDs must exist | `Api.gs` |
 | Mobile stored as bare 10 digits, mobile/ID/date columns as text `@` | `SheetService.gs` |
 | Duplicate protection: response ID first, then content hash `mobile｜position｜location｜timestamp` | `SheetService.gs` |
-| Raw form data private; the dashboard is the only interface; form submit failures are logged, never thrown at the candidate | `Code.gs` |
+| Raw form data private: the form's response tab and `Candidates` live in the same account-private spreadsheet; the dashboard is the only interface; form submit failures are logged, never thrown at the candidate | `Code.gs` |
 
 ## 6. Offline demo (no Google account)
 
@@ -180,8 +183,10 @@ deployed web app.
 3. Repeat wrong PINs until the message says the visitor is locked for 15 minutes.
 4. Sign in with the correct PIN in a fresh browser: the dashboard lists existing candidates
    with IDs, statuses and WhatsApp numbers.
-5. Submit the form with valid data: a new row appears with the next `RCC-####` ID, status
-   `New`, and a WhatsApp link.
+5. Check the form's **Responses** tab reads *Accepting responses* and points at this
+   spreadsheet, then submit the form with valid data: a raw row lands in the form's
+   response tab, and a normalised row appears in `Candidates` with the next `RCC-####` ID,
+   status `New`, and a WhatsApp link.
 6. Submit again with the same mobile, position, location and time: no second row is created
    (response ID / content hash duplicate).
 7. Submit a row with an invalid mobile (for example `12345`): it is stored, `Mobile Valid`
@@ -219,7 +224,7 @@ Check the current Apps Script quota page for your account type before a very lar
 | `Admin utilities need a signed-in Google account` | Run the function from the Apps Script editor while signed in, not from the web app. |
 | Locked out of the PIN screen | Wait 15 minutes, or the owner runs `clearLoginThrottle()`. |
 | `No spreadsheet is available` | Bind the script to the recruitment Sheet (Extensions → Apps Script) and run `setupRecruitmentSystem()` again. |
-| Form submissions do not appear | Check **Triggers** shows `onFormSubmit` on the form, and the **Executions** log for `onFormSubmit failed`. Re-run `installRecruitmentForm()` after clearing the `rcc.form.id` property if the form was replaced. |
+| Form submissions do not appear | Check the form's **Responses** tab points at this spreadsheet, **Triggers** shows `onFormSubmit` on the form, and the **Executions** log for `onFormSubmit failed`. For a form linked to a different file, change the response destination or re-run `installRecruitmentForm()` after clearing the `rcc.form.id` properties. |
 | `A recruitment form is already installed` | Delete the old form, clear `rcc.form.id`, `rcc.form.editUrl` and `rcc.form.publishedUrl` in Script Properties, then re-run. |
 | No WhatsApp button for a candidate | The stored mobile is not a valid 10-digit Indian mobile. Correct the `Mobile` cell; the link reappears on refresh. |
 | Dashboard serves old code after an edit | Deploy → **Manage deployments** → edit → **New version**, then reload. |
@@ -239,7 +244,7 @@ Run in this repository (no Google account needed):
   filters, candidate modal, confirm dialog, save (badge, stats and toast), sign-out and the
   phone layout were all inspected by hand
 
-Not verified, because it needs a Google account: the real form, the Sheet, the trigger, the
-web app deployment, Apps Script service behaviour and the actual `wa.me` hand-off on a
-phone. No Form, Sheet or deployment link is generated or claimed anywhere in this
-repository.
+Not verified, because it needs a Google account: the real form, its attachment to the
+spreadsheet, the Sheet, the trigger, the web app deployment, Apps Script service behaviour
+and the actual `wa.me` hand-off on a phone. No Form, Sheet or deployment link is generated
+or claimed anywhere in this repository.

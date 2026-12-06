@@ -85,7 +85,13 @@ function installRecruitmentForm() {
       'Delete it and clear the "' + CONFIG.PROPERTIES.FORM_ID + '" script property to build a new one.');
   }
 
-  var built = createRecruitmentForm_();
+  var spreadsheet = getSpreadsheet_();
+  var built = createRecruitmentForm_(spreadsheet.getId());
+  if (!built.summary.destinationAttached || built.summary.destinationId !== spreadsheet.getId()) {
+    throw new Error('The form was created but is not attached to "' + spreadsheet.getName() +
+      '". Open the form\'s Responses tab, link the spreadsheet by hand, then add the onFormSubmit trigger.');
+  }
+
   var values = {};
   values[CONFIG.PROPERTIES.FORM_ID] = built.summary.formId;
   values[CONFIG.PROPERTIES.FORM_EDIT_URL] = built.summary.editUrl;
@@ -102,6 +108,7 @@ function installRecruitmentForm() {
 
   console.log('Recruitment form created with ' + built.summary.itemCount + ' fields (' +
     built.summary.requiredCount + ' required).');
+  console.log('Responses  : attached to "' + spreadsheet.getName() + '" (' + spreadsheet.getId() + ')');
   console.log('Edit form  : ' + built.summary.editUrl);
   console.log('Applicant  : ' + built.summary.publishedUrl);
   return built.summary;

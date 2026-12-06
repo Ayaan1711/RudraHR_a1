@@ -51,7 +51,15 @@ function loadFormBuilder() {
   const form = {
     title: '',
     description: '',
+    destinationId: '',
+    destinationType: '',
     getId: () => 'mock-form-id',
+    getDestinationId: () => form.destinationId,
+    setDestination: (type, id) => {
+      form.destinationType = type;
+      form.destinationId = id;
+      return form;
+    },
     getEditUrl: () => 'https://docs.google.com/forms/d/mock-form-id/edit',
     getPublishedUrl: () => 'https://docs.google.com/forms/d/e/mock-form-id/viewform',
     setTitle: (value) => { form.title = value; return form; },
@@ -73,7 +81,10 @@ function loadFormBuilder() {
     Array,
     Error,
     isNaN,
-    FormApp: { create: (title) => { form.title = title; return form; } }
+    FormApp: {
+      DestinationType: { SPREADSHEET: 'SPREADSHEET' },
+      create: (title) => { form.title = title; return form; }
+    }
   };
   vm.createContext(sandbox);
 
@@ -82,7 +93,7 @@ function loadFormBuilder() {
     vm.runInContext(code, sandbox, { filename: file });
   });
 
-  const built = sandbox.createRecruitmentForm_();
+  const built = sandbox.createRecruitmentForm_('mock-sheet-id');
   return { app: sandbox, items, form, built };
 }
 
@@ -107,8 +118,9 @@ check('exactly 8 fields are required',
   items.filter((item) => item.required).length === 8 && summary.requiredCount === 8,
   String(items.filter((item) => item.required).length));
 
-check('field labels follow the configured order',
-  items.map((item) => item.title).join('|') === config.FIELDS.map((field) => field.label).join('|'));
+check('field labels follow the configured order and are unique',
+  items.map((item) => item.title).join('|') === config.FIELDS.map((field) => field.label).join('|') &&
+  new Set(items.map((item) => item.title)).size === items.length);
 
 const expectedRequired = config.FIELDS.filter((field) => field.required).map((field) => field.label).join('|');
 check('the required fields are the configured eight',
@@ -143,16 +155,19 @@ const skillsItem = byLabel('Key Skills');
 check('the key skills field is an optional paragraph',
   Boolean(skillsItem) && skillsItem.type === 'paragraph' && skillsItem.required === false);
 
-const uniqueLabels = new Set(items.map((item) => item.title));
-check('no two fields share a label', uniqueLabels.size === items.length);
+check('the form is attached to the recruitment spreadsheet',
+  form.destinationId === 'mock-sheet-id' && form.destinationType === 'SPREADSHEET' &&
+  summary.destinationAttached === true && summary.destinationId === 'mock-sheet-id',
+  form.destinationId + ' / ' + form.destinationType);
 
 /* -------------------------------------------------------------- summary --- */
 
-check('the summary reports the form ID, both links and the counts',
+check('the summary reports the form ID, both links, the counts and the destination',
   summary.formId === form.getId() &&
   summary.editUrl.indexOf('https://') === 0 &&
   summary.publishedUrl.indexOf('https://') === 0 &&
-  summary.itemCount === 12 && summary.requiredCount === 8);
+  summary.itemCount === 12 && summary.requiredCount === 8 &&
+  summary.destinationId === 'mock-sheet-id');
 
 /* --------------------------------------------------------------- report --- */
 
