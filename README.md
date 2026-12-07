@@ -213,15 +213,18 @@ The offline demo is also a static HTML page, published in
   `./build-preview.sh` on every run (and copied by hand into the repository by the same
   script, so the site never goes stale).
 
-GitHub Pages serves that folder straight from the branch: **Settings → Pages → Build and
-deployment → Deploy from a branch → main · /docs → Save**. Every push to `docs/` rebuilds the
-site; `docs/.nojekyll` keeps Jekyll out of the way so `app.css`, `app.js` and `mock.js` are
-served exactly as generated.
+GitHub Pages serves the repository from `main`: **Settings → Pages → Build and deployment →
+Deploy from a branch → main → / (root) → Save**. Every push to `docs/` rebuilds the site;
+`docs/.nojekyll` keeps Jekyll out of the way inside `docs/`, so `app.css`, `app.js` and
+`mock.js` are served exactly as generated. (Point the Pages source at `main · /docs`
+instead and the demo moves to the site root, with the redirect below unused.)
 
-The demo is then served at `https://ayaan1711.github.io/RudraHR_a1/`. Demo PIN `123456`,
-12 sample candidates, nothing written anywhere — a display harness, not the real dashboard.
-There is no publishing workflow: a branch-based Pages site needs none, and an Actions
-deployment would fail against a branch-based source.
+It is live and was checked in a browser: **https://ayaan1711.github.io/RudraHR_a1/docs/index.html**
+— the PIN screen, the dashboard with its 12 applications, stats and filters all render.
+The site root `https://ayaan1711.github.io/RudraHR_a1/` forwards to it through a one-line
+`index.html` at the top of the repository, so either address opens the demo. Demo PIN
+`123456`, 12 sample candidates, nothing written anywhere — a display harness, not the real
+dashboard. There is no publishing workflow: a branch-based Pages site needs none.
 
 ## 6. Offline demo (no Google account)
 
