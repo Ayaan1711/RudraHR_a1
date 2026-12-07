@@ -213,10 +213,11 @@ The offline demo is also a static HTML page, published in
   `./build-preview.sh` on every run (and copied by hand into the repository by the same
   script, so the site never goes stale).
 
-GitHub Pages must be switched on once for that repository: **Settings → Pages → Build and
-deployment → Deploy from a branch → main · /docs → Save**. GitHub then serves the demo at
-`https://ayaan1711.github.io/RudraHR_a1/`. Demo PIN `123456`, 12 sample candidates,
-nothing written anywhere — a display harness, not the real dashboard.
+`.github/workflows/pages.yml` publishes that folder on every push to `main`: it uses
+`actions/configure-pages` with `enablement: true` (which switches Pages on for the
+repository on its first run), uploads `docs/`, and deploys it with `actions/deploy-pages`.
+The demo is served at `https://ayaan1711.github.io/RudraHR_a1/`. Demo PIN `123456`, 12 sample
+candidates, nothing written anywhere — a display harness, not the real dashboard.
 
 ## 6. Offline demo (no Google account)
 
