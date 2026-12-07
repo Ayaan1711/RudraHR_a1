@@ -24,7 +24,13 @@
   var memoryTheme = '';
   var toastTimer = 0;
 
-  document.addEventListener('DOMContentLoaded', boot);
+  /* Apps Script writes the page into its sandbox after load, so DOMContentLoaded
+     may already have fired here: boot now if the document is ready. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    window.setTimeout(boot, 0);
+  }
 
   function boot() {
     bindTheme();
