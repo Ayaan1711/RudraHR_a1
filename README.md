@@ -48,6 +48,7 @@ Created and verified in the owning Google account:
   (`Rudra Construction — Recruitment`, with the `Form Responses 1` tab the form writes to)
 - **Form (editor):** https://docs.google.com/forms/d/10-AtXP06-65ulCt_oT3M2X3waWYKINk-QWT-w1wqFTI/edit
 - **Form (applicants):** https://docs.google.com/forms/d/e/1FAIpQLSem3o9ogUS2spJ2t2O91PwJHYeLSQh1cfCA2QgfquGAyAOCRg/viewform
+- **HR dashboard (web app):** https://script.google.com/macros/s/AKfycbzEO4v5mbxiyzd5dwu7keN3txErE_IgIoEdRfnNzcwJtLNFxOofk2NhRSxhgMleQfS9/exec
 
 The form has the 12 questions above (8 required), is published, and its responses are
 attached to that Sheet. The Apps Script project behind the Sheet contains `Code.gs`, a
@@ -62,8 +63,9 @@ normalised `Candidates` row is not written — the raw answer still lands in
 `Form Responses 1`. The dashboard web app needs the three HTML files before `doGet` can
 serve it.
 
-The initial PIN is `123456` (set by `Bootstrap.gs`). After pasting `Auth.gs`, run
-`setHrPin('your own six digits')` to rotate it.
+The dashboard PIN is set once with `setHrPin()` from the editor and stored only as a
+salted SHA-256 hash in Script Properties. It is deliberately not written in this
+repository; rotate it any time by running `setHrPin()` again.
 
 ## 1. Set up in a Google account (one time)
 
