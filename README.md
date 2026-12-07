@@ -244,7 +244,9 @@ stylesheet link and two script tags (`mock.js` before `app.js`).
 deployed. It mocks `google.script.run` with the same endpoint names and the same
 `{ ok, data }` envelope, so the demo runs the real dashboard client end to end.
 
-- **Demo PIN:** `123456` — five wrong attempts lock the demo visitor too.
+- **Demo PIN:** `123456`, shown on the demo's own PIN screen — five wrong attempts lock the
+  demo visitor too. It is not the live dashboard PIN, which is set with `setHrPin()` and
+  deliberately never written in this repository.
 - **12 sample candidates** across all six statuses, both locations and all eight positions,
   including one row with an unusable mobile so the hidden WhatsApp button is visible.
 - **Add field** works in the demo too: the new field appears in the form list the mock

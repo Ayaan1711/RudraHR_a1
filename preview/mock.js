@@ -2,7 +2,8 @@
  * Offline demo only — hand-maintained.
  *
  * Mocks the Apps Script backend behind google.script.run so preview/index.html
- * runs with no Google account: demo PIN 123456, 12 sample candidates, the same
+ * runs with no Google account: demo PIN 123456 (shown on the page itself), 12 sample
+ * candidates, the same
  * endpoint names and the same { ok, data } / { ok, error } envelope as Api.gs.
  *
  * This file is NOT part of the Apps Script project and is never deployed.
@@ -352,6 +353,21 @@
     });
 
     return runner;
+  }
+
+  /* Say out loud that this page is the demo, and which PIN belongs to it, so nobody
+     types the live dashboard PIN here. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', labelDemo);
+  } else {
+    window.setTimeout(labelDemo, 0);
+  }
+
+  function labelDemo() {
+    var hint = document.getElementById('login-hint');
+    if (hint) hint.textContent = 'Demo PIN: 123456 — a display harness with 12 sample candidates. Nothing is saved.';
+    var foot = document.querySelector('.login__foot');
+    if (foot) foot.textContent = 'Public demo only. The live dashboard uses the HR PIN set with setHrPin(), never stored here.';
   }
 
   window.google = {
