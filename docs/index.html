@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rudra Construction Co. — Recruitment Dashboard</title>
+  <link rel="stylesheet" href="app.css">
+  <script>
+    /* Apply the saved dashboard theme before first paint; Site Office is the default. */
+    (function () {
+      try {
+        var theme = window.localStorage.getItem('rcc.recruitment.theme');
+        if (theme === 'hard-hat' || theme === 'dossier') {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+      } catch (error) {
+        /* Storage blocked: the default theme stays for this page view. */
+      }
+    })();
+  </script>
+</head>
+<body>
+
+  <main id="login-view" class="login">
+    <form id="login-form" class="login__card" novalidate>
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">RC</span>
+        <div class="brand__text">
+          <h1 class="brand__name">Rudra Construction Co.</h1>
+          <p class="brand__sub">Recruitment Dashboard</p>
+        </div>
+      </div>
+
+      <label class="field" for="pin-input">
+        <span class="field__label">HR PIN</span>
+        <input id="pin-input" class="field__input field__input--pin" type="password"
+               inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+               placeholder="••••••" aria-describedby="login-hint">
+      </label>
+      <p id="login-hint" class="field__hint">6 digits. Five wrong attempts lock this visitor out for 15 minutes.</p>
+      <p id="login-error" class="alert" role="alert" hidden></p>
+
+      <button id="login-submit" class="btn btn--primary btn--block" type="submit">Open dashboard</button>
+      <div class="login__theme">
+        <label class="theme-pick" for="login-theme">
+          <span class="theme-pick__label">Theme</span>
+          <select id="login-theme" class="theme-select" data-theme-select aria-label="Dashboard theme">
+            <option value="site-office">Site Office</option>
+            <option value="hard-hat">Hard Hat</option>
+            <option value="dossier">Dossier</option>
+          </select>
+        </label>
+      </div>
+      <p class="login__foot">Authorised HR staff only. Candidate data stays in the company Google Sheet.</p>
+    </form>
+  </main>
+
+  <div id="dashboard-view" class="dashboard" hidden>
+    <header class="topbar">
+      <div class="brand brand--compact">
+        <span class="brand__mark" aria-hidden="true">RC</span>
+        <div class="brand__text">
+          <h1 class="brand__name">Rudra Construction Co.</h1>
+          <p class="brand__sub">Recruitment Dashboard</p>
+        </div>
+      </div>
+      <div class="topbar__actions">
+        <span id="session-note" class="session">Session active — renews while you work</span>
+        <label class="theme-pick" for="dashboard-theme">
+          <span class="theme-pick__label">Theme</span>
+          <select id="dashboard-theme" class="theme-select" data-theme-select aria-label="Dashboard theme">
+            <option value="site-office">Site Office</option>
+            <option value="hard-hat">Hard Hat</option>
+            <option value="dossier">Dossier</option>
+          </select>
+        </label>
+        <button id="add-field-btn" class="btn btn--ghost" type="button">Add field</button>
+        <button id="refresh-btn" class="btn btn--ghost" type="button">Refresh</button>
+        <button id="logout-btn" class="btn btn--quiet" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <section class="stats" id="stats" aria-label="Pipeline summary"></section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <label class="field field--inline" for="filter-search">
+          <span class="field__label">Search</span>
+          <input id="filter-search" class="field__input" type="search"
+                 placeholder="Name, mobile or candidate ID" autocomplete="off">
+        </label>
+        <label class="field field--inline" for="filter-position">
+          <span class="field__label">Position</span>
+          <select id="filter-position" class="field__input"></select>
+        </label>
+        <label class="field field--inline" for="filter-location">
+          <span class="field__label">Location</span>
+          <select id="filter-location" class="field__input"></select>
+        </label>
+        <label class="field field--inline" for="filter-status">
+          <span class="field__label">Status</span>
+          <select id="filter-status" class="field__input"></select>
+        </label>
+        <label class="field field--inline" for="filter-sort">
+          <span class="field__label">Sort by</span>
+          <select id="filter-sort" class="field__input">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+            <option value="status">Pipeline stage</option>
+          </select>
+        </label>
+        <button id="clear-filters" class="btn btn--ghost" type="button">Reset</button>
+      </div>
+
+      <p id="result-count" class="result-count" aria-live="polite"></p>
+
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Applicant</th>
+              <th scope="col">Position</th>
+              <th scope="col" class="col-exp">Experience</th>
+              <th scope="col">Applied</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="candidate-rows"></tbody>
+        </table>
+        <p id="empty-state" class="empty" hidden>No applications match these filters.</p>
+      </div>
+    </section>
+
+    <footer class="pagefoot">
+      <span>Applications arrive from the Google Form into the company Sheet.</span>
+      <span>HR WhatsApp: <strong id="footer-hr">—</strong></span>
+    </footer>
+  </div>
+
+  <div id="modal" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="dialog__head">
+        <div>
+          <h2 id="modal-title" class="dialog__title">Candidate</h2>
+          <p id="modal-sub" class="dialog__sub"></p>
+        </div>
+        <button id="modal-close" class="iconbtn" type="button" aria-label="Close">×</button>
+      </header>
+      <div id="modal-body" class="dialog__body"></div>
+      <footer class="dialog__foot">
+        <a id="modal-whatsapp" class="btn btn--wa" href="#" target="_blank" rel="noopener">Message on WhatsApp</a>
+        <span class="spacer"></span>
+        <button id="modal-save" class="btn btn--primary" type="button">Save changes</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="field-modal" class="overlay" hidden>
+    <div class="dialog dialog--form" role="dialog" aria-modal="true" aria-labelledby="field-title">
+      <header class="dialog__head">
+        <div>
+          <h2 id="field-title" class="dialog__title">Add a form field</h2>
+          <p class="dialog__sub">A new question on the Google Form, a new column in the Sheet, and a new detail on every candidate card.</p>
+        </div>
+        <button id="field-close" class="iconbtn" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="dialog__body">
+        <label class="field" for="field-label">
+          <span class="field__label">Question label</span>
+          <input id="field-label" class="field__input" type="text" maxlength="80" placeholder="For example: Blood group" autocomplete="off">
+        </label>
+        <label class="field" for="field-type">
+          <span class="field__label">Answer type</span>
+          <select id="field-type" class="field__input">
+            <option value="text">Short text</option>
+            <option value="paragraph">Paragraph</option>
+            <option value="list">Choice list</option>
+          </select>
+        </label>
+        <label class="check" for="field-required">
+          <input id="field-required" type="checkbox">
+          <span>Required on the form</span>
+        </label>
+        <label class="field" id="field-choices-wrap" for="field-choices" hidden>
+          <span class="field__label">Choices, one per line</span>
+          <textarea id="field-choices" class="field__input" placeholder="Choice one&#10;Choice two"></textarea>
+        </label>
+        <p id="field-error" class="alert" role="alert" hidden></p>
+      </div>
+      <footer class="dialog__foot">
+        <span class="spacer"></span>
+        <button id="field-cancel" class="btn btn--ghost" type="button">Cancel</button>
+        <button id="field-save" class="btn btn--primary" type="button">Add field</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="confirm" class="overlay" hidden>
+    <div class="dialog dialog--small" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h2 id="confirm-title" class="dialog__title">Confirm</h2>
+      <p id="confirm-body" class="dialog__text"></p>
+      <footer class="dialog__foot">
+        <button id="confirm-cancel" class="btn btn--ghost" type="button">Cancel</button>
+        <button id="confirm-ok" class="btn btn--primary" type="button">Confirm</button>
+      </footer>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="mock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
